@@ -8,9 +8,13 @@ import re
 from typing import List, Dict, Optional
 from pydantic import BaseModel, Field
 from agents.wiseragent import WiserAgent
-from graphviz import Digraph
-from ipywidgets import VBox, HTML
-from IPython.display import display
+
+try:
+    from graphviz import Digraph
+    from ipywidgets import VBox, HTML
+    from IPython.display import display
+except ImportError:  # optional notebook visualization deps
+    Digraph = VBox = HTML = display = None  # type: ignore
 
 class TaskGraph(BaseModel):
     owner_agent: WiserAgent = Field(..., description="The WiserAgent that owns this task graph")

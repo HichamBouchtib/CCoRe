@@ -1,56 +1,55 @@
-from dotenv import load_dotenv
-load_dotenv()
-from langsmith import Client
-from datasets import load_dataset
+"""Upload CriticBench (HF) examples to LangSmith.
+
+Requires HF_TOKEN / HUGGING_FACE_HUB_TOKEN and LangSmith credentials via environment.
+Do not hard-code secrets in this file.
+"""
+from __future__ import annotations
+
 import os
 
-os.environ["HF_TOKEN"] = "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"
+from dotenv import load_dotenv
+from datasets import load_dataset
+from langsmith import Client
+
+load_dotenv()
+
+# Prefer standard HF env vars; never embed tokens in source.
+if not (os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN")):
+    raise ValueError(
+        "Missing HF_TOKEN or HUGGING_FACE_HUB_TOKEN. "
+        "Set it in your local .env (see .env.example)."
+    )
+
 datasetCriticBench = load_dataset("llm-agents/CriticBench")
 client = Client()
 dataset = client.create_dataset(
     dataset_name="CriticBench_dataset",
-    description="Questions from CriticBench (test set)"
+    description="Questions from CriticBench (test set)",
 )
-# Prepare examples
+
 examples = []
 for item in datasetCriticBench["test"]:
-    examples.append({
-        "inputs": {
-            "query": item["question"],
-            "topic": item.get("question_type", "General")
-        },
-        "outputs": {"answer": item["response"]},
-        "metadata": {
-            "topic": item.get("question_type", "General")
+    examples.append(
+        {
+            "inputs": {
+                "query": item["question"],
+                "topic": item.get("question_type", "General"),
+                "example_id": item["id"],
+                "candidate_response": item["response"],
+                "candidate_correctness_label": bool(item["response_label"]),
+            },
+            "outputs": {
+                "answer": item["answer"],
+                "response_label": bool(item["response_label"]),
+            },
+            "metadata": {
+                "topic": item.get("question_type", "General"),
+                "question_source": item.get("question_source"),
+                "model_source": item.get("model_source"),
+                "example_id": item["id"],
+            },
         }
-    })
+    )
 
-# from langsmith.schemas import ExampleCreate
-# from collections import defaultdict
-# # Load your examples from LangSmith base dataset
-# all_examples = client.list_examples(dataset_name="CriticBench_dataset")
-
-# # Group by topic
-# topic_groups = defaultdict(list)
-# for ex in all_examples:
-#     topic = ex.inputs.get("topic", "General")
-#     topic_groups[topic].append(ex)
-
-# # Create new datasets and convert examples to ExampleCreate
-# for topic, examples in topic_groups.items():
-#     dataset_name = f"CriticBench_{topic.replace(' ', '_')}"
-#     client.create_dataset(dataset_name=dataset_name)
-
-#     # Convert each example to ExampleCreate format
-#     converted = [
-#         ExampleCreate(inputs=ex.inputs, outputs=ex.outputs, metadata=ex.metadata)
-#         for ex in examples
-#     ]
-
-#     # Upload
-#     client.create_examples(dataset_name=dataset_name, examples=converted)
-#     print(f"✅ Created dataset split: {dataset_name} with {len(converted)} examples")
-
-# Upload examples
 client.create_examples(dataset_id=dataset.id, examples=examples)
-print(f"✅ Uploaded {len(examples)} examples to LangSmith.")
+print(f"Uploaded {len(examples)} examples to LangSmith.")

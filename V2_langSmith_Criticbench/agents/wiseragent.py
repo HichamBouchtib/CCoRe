@@ -1,8 +1,12 @@
 from typing import List
 from pydantic import BaseModel, Field, field_validator
-from ipywidgets import VBox, Accordion, HTML
-from pyvis.network import Network
-from IPython.display import display, IFrame
+
+try:
+    from ipywidgets import VBox, Accordion, HTML
+    from pyvis.network import Network
+    from IPython.display import display, IFrame
+except ImportError:  # optional notebook visualization deps
+    VBox = Accordion = HTML = Network = display = IFrame = None  # type: ignore
 
 class WiserAgent(BaseModel):
     name: str = Field(

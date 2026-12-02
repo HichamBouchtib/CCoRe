@@ -9,7 +9,10 @@ from langchain_core.messages import SystemMessage, AIMessage
 from state import State
 from llm import llm
 from pydantic import BaseModel
-from wiseragents_creation import append_or_update_AImessage2
+try:
+    from GraphFlow.wiseragents_creation import append_or_update_AImessage2
+except ImportError:  # pragma: no cover
+    from wiseragents_creation import append_or_update_AImessage2
 
 class ScoreOutput(BaseModel):
     scores: Dict[str, float]  # key = TG owner name, value = score

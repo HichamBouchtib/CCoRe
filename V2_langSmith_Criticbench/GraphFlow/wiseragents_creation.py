@@ -70,7 +70,7 @@ def create_wiseragents(state: State):
     wiseragents_list = wiseragents_output.wiseragents if hasattr(wiseragents_output, "wiseragents") else wiseragents_output
 
     summary = "\n".join(
-    f"- 🤖 {agent.name} ({agent.domain_expertise}): {agent.description} [WS={agent.WS}]"
+    f"- {agent.name} ({agent.domain_expertise}): {agent.description} [WS={agent.WS}]"
     for agent in wiseragents_list
     )
     print("WiserAgents created successfully!: \n", summary)

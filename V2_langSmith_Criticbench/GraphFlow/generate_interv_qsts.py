@@ -59,6 +59,25 @@ Avoid greetings or generic commentary.
 Return only your question (or the sentence above).
 """
 
+SelfReflectionQsts_instructions = """You are WiserAgent {agent_name} with expertise in {expertise}.
+You may inspect ONLY your own Task Graph. You must NOT inspect, quote, or reference any other agent's TaskGraph.
+
+User query:
+"{query}"
+
+Your own TG details:
+{tg_details}
+
+Prior self-reflection questions already asked about YOUR TG:
+{already_asked}
+
+Perform an equivalent within-agent self-reflection: ask one new, non-redundant technical question
+about YOUR Task Graph (clarity, dependencies, completeness, alignment with the query).
+If nothing remains to clarify, reply exactly: "No question, Thanks"
+
+Return only the question (or the sentence above).
+"""
+
 def generate_questions(state: State):
     print("- Deep Monologue: Started")
 
@@ -66,41 +85,60 @@ def generate_questions(state: State):
     agents = state["wiseragents"]
     query = state["query"]
     interview = Interview()
+    cross_agent = state.get("cross_agent_critique", True)
+    prompt_audit = state.setdefault("prompt_audit", [])
 
     for tg in tgs:
         owner_agent = tg.owner_agent
         tg_text = json.dumps(tg.to_json(), indent=2)
         entry = InterviewEntry(TG_Owner=owner_agent, task_graph=tg)
 
-        # print(owner_agent.name, ": Do you have any questions for me?")
-
         asked_questions = []
 
-        for agent in agents:
-            if agent.name == owner_agent.name:
-                continue  # Skip self-questioning
+        if cross_agent:
+            reviewers = [a for a in agents if a.name != owner_agent.name]
+        else:
+            # Self-reflection: only the owning agent inspects its own TG.
+            reviewers = [owner_agent]
 
-            # Join previous questions to give context
+        for agent in reviewers:
             previous_qst_block = "\n".join([f"- {q}" for q in asked_questions]) or "None"
 
-            system_message = DeepmonologueQsts_instructions.format(
-                query=query,
-                expertise=agent.domain_expertise,
-                tg_details=tg_text,
-                already_asked=previous_qst_block
-            )
-            # print("system_message: ", system_message)
-            question_msg = llm.invoke([SystemMessage(content=system_message)])
-            question_content = question_msg.content if hasattr(question_msg, 'content') else str(question_msg)
+            if cross_agent:
+                system_message = DeepmonologueQsts_instructions.format(
+                    query=query,
+                    expertise=agent.domain_expertise,
+                    tg_details=tg_text,
+                    already_asked=previous_qst_block,
+                )
+            else:
+                system_message = SelfReflectionQsts_instructions.format(
+                    agent_name=agent.name,
+                    expertise=agent.domain_expertise,
+                    query=query,
+                    tg_details=tg_text,
+                    already_asked=previous_qst_block,
+                )
 
-            # Add only if it's not a duplicate
+            prompt_audit.append(
+                {
+                    "stage": "cross_agent_question" if cross_agent else "self_reflection",
+                    "reviewer": agent.name,
+                    "tg_owner": owner_agent.name,
+                    "cross_agent_critique": bool(cross_agent),
+                    "prompt": system_message,
+                    "visible_tg_owners": [owner_agent.name],
+                }
+            )
+
+            question_msg = llm.invoke([SystemMessage(content=system_message)])
+            question_content = question_msg.content if hasattr(question_msg, "content") else str(question_msg)
+
             if question_content not in asked_questions:
                 asked_questions.append(question_content)
                 entry.add_question(from_agent=agent, question=question_content)
-                # print(agent.name, ":", question_content)
             else:
                 entry.add_question(from_agent=agent, question="No question, Thanks")
-                # print(agent.name, ":", "No question, Thanks")
         interview.add_entry(entry)
         
     interview.save_qsts_to_file()

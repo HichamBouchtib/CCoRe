@@ -7,8 +7,12 @@ from typing import List, Dict, Optional
 from pydantic import BaseModel, Field, PrivateAttr
 from TG.task_graph import TaskGraph
 from agents.wiseragent import WiserAgent
-from IPython.display import display
-from ipywidgets import VBox, Accordion, HTML
+
+try:
+    from IPython.display import display
+    from ipywidgets import VBox, Accordion, HTML
+except ImportError:
+    display = VBox = Accordion = HTML = None  # type: ignore
 
 class Question(BaseModel):
     from_: WiserAgent
